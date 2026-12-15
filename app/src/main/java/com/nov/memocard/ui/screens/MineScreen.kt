@@ -110,6 +110,16 @@ fun MineScreen(onNavigate: (String) -> Unit) {
                         val arr: JSONArray
                         if (trimmed.startsWith("{")) {
                             val obj = JSONObject(trimmed)
+                            if (obj.has("decks")) {
+                                val result = repo.importBackup(obj)
+                                val msg = if (result.cardCount == 0) {
+                                    "备份里没有可导入的卡片"
+                                } else {
+                                    "已恢复 ${result.deckCount} 个牌组、${result.cardCount} 张卡"
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                return@launch
+                            }
                             name = obj.optString("name", "导入牌组")
                             arr = obj.getJSONArray("cards")
                         } else {
@@ -137,7 +147,7 @@ fun MineScreen(onNavigate: (String) -> Unit) {
                     pairs.forEach { repo.addCard(deckId, it.first, it.second) }
                     Toast.makeText(context, "已导入 ${pairs.size} 张到「$name」", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(context, "导入失败：需 apkg/JSON/CSV", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "导入失败：文件格式不支持或已损坏", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -201,7 +211,7 @@ fun MineScreen(onNavigate: (String) -> Unit) {
 
         SectionLabel("数据")
         SettingCard(cardColor) {
-            ActionRow(R.drawable.ic_import, "导入牌组（apkg / JSON / CSV）", TealAccent, null) {
+            ActionRow(R.drawable.ic_import, "导入 / 恢复备份（apkg / JSON / CSV）", TealAccent, null) {
                 importLauncher.launch(arrayOf("application/json", "text/csv", "text/comma-separated-values", "text/plain", "application/zip", "application/octet-stream", "text/*", "*/*"))
             }
             CardDivider(dividerColor)

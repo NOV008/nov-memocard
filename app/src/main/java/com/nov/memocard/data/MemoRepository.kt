@@ -81,6 +81,7 @@ class MemoRepository(
     }
 
     data class ReviewResult(val updated: Card, val logId: Long, val before: Card)
+    data class BackupImportResult(val deckCount: Int, val cardCount: Int)
 
     fun preview(card: Card, now: Long): Map<Rating, SchedulingInfo> =
         scheduler().preview(card.toFsrs(), now)
@@ -106,11 +107,16 @@ class MemoRepository(
                 cardsArr.put(
                     JSONObject()
                         .put("front", c.front).put("back", c.back)
+                        .put("createdAt", c.createdAt)
                         .put("state", c.state).put("due", c.due)
                         .put("stability", c.stability).put("difficulty", c.difficulty)
                         .put("reps", c.reps).put("lapses", c.lapses)
                         .put("step", c.step).put("lastReview", c.lastReview)
-                        .put("scheduledDays", c.scheduledDays),
+                        .put("scheduledDays", c.scheduledDays)
+                        .put("frontImage", c.frontImage ?: JSONObject.NULL)
+                        .put("backImage", c.backImage ?: JSONObject.NULL)
+                        .put("tags", c.tags)
+                        .put("suspended", c.suspended),
                 )
             }
             decksArr.put(
@@ -128,6 +134,71 @@ class MemoRepository(
             .put("decks", decksArr)
             .toString(2)
     }
+
+    suspend fun importBackup(root: JSONObject): BackupImportResult {
+        val decksArr = root.optJSONArray("decks") ?: JSONArray()
+        val usedNames = db.deckDao().getAll().mapTo(mutableSetOf()) { it.name }
+        var deckCount = 0
+        var cardCount = 0
+        val now = System.currentTimeMillis()
+        for (i in 0 until decksArr.length()) {
+            val deckObj = decksArr.optJSONObject(i) ?: continue
+            val cardsArr = deckObj.optJSONArray("cards") ?: continue
+            val rawCards = buildList {
+                for (j in 0 until cardsArr.length()) {
+                    val o = cardsArr.optJSONObject(j) ?: continue
+                    if (o.optString("front").isBlank() || o.optString("back").isBlank()) continue
+                    add(o)
+                }
+            }
+            if (rawCards.isEmpty()) continue
+
+            val baseName = deckObj.optString("name").ifBlank { "导入牌组" }
+            var deckName = baseName
+            var suffix = 2
+            while (deckName in usedNames) {
+                deckName = "$baseName ($suffix)"
+                suffix++
+            }
+            usedNames.add(deckName)
+            val deckId = db.deckDao().insert(
+                Deck(
+                    name = deckName,
+                    newPerDay = deckObj.optInt("newPerDay", 20),
+                    reviewsPerDay = deckObj.optInt("reviewsPerDay", 300),
+                ),
+            )
+            deckCount++
+
+            val cards = rawCards.map { o ->
+                Card(
+                    deckId = deckId,
+                    front = o.optString("front"),
+                    back = o.optString("back"),
+                    createdAt = o.optLong("createdAt", now),
+                    state = o.optInt("state", 0),
+                    due = o.optLong("due", 0),
+                    stability = o.optDouble("stability", 0.0),
+                    difficulty = o.optDouble("difficulty", 0.0),
+                    reps = o.optInt("reps", 0),
+                    lapses = o.optInt("lapses", 0),
+                    step = o.optInt("step", 0),
+                    lastReview = o.optLong("lastReview", 0),
+                    scheduledDays = o.optInt("scheduledDays", 0),
+                    frontImage = o.optNullableString("frontImage"),
+                    backImage = o.optNullableString("backImage"),
+                    tags = if (o.isNull("tags")) "" else o.optString("tags"),
+                    suspended = o.optBoolean("suspended", false),
+                )
+            }
+            db.cardDao().insertAll(cards)
+            cardCount += cards.size
+        }
+        return BackupImportResult(deckCount, cardCount)
+    }
+
+    private fun JSONObject.optNullableString(key: String): String? =
+        if (isNull(key)) null else optString(key).ifBlank { null }
 
     private fun Card.toFsrs(): FsrsCard = FsrsCard(
         state = CardState.from(state),

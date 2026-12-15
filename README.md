@@ -4,6 +4,10 @@
 
 > 本仓库不包含任何牌组内容。三个内置背诵牌组已移除；请导入你自己的 apkg / JSON / CSV。
 
+## 下载
+
+前往 [Releases](https://github.com/NOV008/nov-memocard/releases/latest) 下载最新 APK。
+
 ## 功能
 
 - FSRS-6 调度，支持期望保留率、每日新卡上限、每日复习上限
@@ -12,7 +16,7 @@
 - 撤销上一次评分
 - 卡片标签、暂停 / 埋卡
 - 图片卡（正反面配图）
-- apkg / JSON / CSV 导入，JSON 导出备份（含 FSRS 状态）
+- apkg / JSON / CSV 导入，JSON 导出备份（含 FSRS 状态），支持从完整备份恢复
 - OLED 纯黑暗色主题、字号自适应、振动反馈
 - Android 16 / ColorOS 16 流体云（Live Updates）：切后台显示当前问题与本次进度
 
@@ -55,6 +59,15 @@ app/build/outputs/apk/debug/app-debug.apk
 ```
 
 也支持直接导入 `[{ "front": "...", "back": "..." }]` 数组。
+
+### 备份 JSON（完整恢复）
+
+「我的 → 导出备份（JSON）」生成的 `{ "app": "Nov记忆卡", "decks": [...] }` 文件，可在「我的 → 导入 / 恢复备份」中直接导入：
+
+- 在保留现有数据的前提下恢复为新牌组，重名牌组自动追加序号；
+- 恢复卡片顺序、FSRS 调度状态、标签与暂停 / 埋卡状态；
+- 跳过空牌组或无有效卡片的备份；
+- 图片文件本身不在 JSON 备份内，跨设备或重装后需另行保留图片文件。
 
 ### CSV
 

@@ -196,7 +196,9 @@ fun ReviewScreen(
             flipPending = false
         }
     }
-    val pressTilt = pressAmount.value * (pressFx - 0.5f) * 16f
+    // 背面内容经过 rotationY=180，倾斜方向需要在视觉上再翻一次，否则按哪边会朝对侧翘
+    val tiltDir = if (showFront) 1f else -1f
+    val pressTilt = pressAmount.value * (pressFx - 0.5f) * 16f * tiltDir
     val pressScale = 1f - 0.03f * pressAmount.value
 
     fun rate(r: Rating) {
